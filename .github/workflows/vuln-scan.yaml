@@ -1,0 +1,68 @@
+name: Vulnerability Scan
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 14 * * *" # daily 14:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Gate: fails the PR if the code calls a known-vulnerable function.
+  # Make "govulncheck" a required status check on main.
+  govulncheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: golang/govulncheck-action@032d45514ae346b1db93c04b0c90b841c370344f # v1.1.0
+        with:
+          go-version-file: go.mod
+          go-package: ./...
+
+  # Daily: scan the latest PUBLISHED image, the same way customers do.
+  # Opens (or updates) an issue when HIGH/CRITICAL findings with a fix exist.
+  scan-published-image:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Find latest release tag
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Releases and the public image always come from the upstream repo.
+        run: echo "tag=$(gh release view -R aws/aws-node-termination-handler --json tagName -q .tagName)" >> "$GITHUB_OUTPUT"
+
+      - name: Trivy scan
+        id: trivy
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: public.ecr.aws/aws-ec2/aws-node-termination-handler:${{ steps.tag.outputs.tag }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+          output: trivy.txt
+
+      - name: Open or update tracking issue
+        if: steps.trivy.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          title="Vulnerabilities in published image ${TAG}"
+          body="$(printf 'Daily Trivy scan of public.ecr.aws/aws-ec2/aws-node-termination-handler:%s found HIGH/CRITICAL findings with fixes available.\n\n```\n%s\n```\n' "$TAG" "$(head -c 60000 trivy.txt)")"
+          num=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number -q '.[0].number')
+          if [ -n "$num" ]; then
+            gh issue comment "$num" -R "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --body "$body"
+          fi
+          exit 1
