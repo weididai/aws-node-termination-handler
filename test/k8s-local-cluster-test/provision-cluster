@@ -17,9 +17,14 @@ K8_1_33="kindest/node:v1.33.7@sha256:d26ef333bdb2cbe9862a0f7c3803ecc7b4303d8cea8
 # shellcheck disable=SC2034
 K8_1_32="kindest/node:v1.32.11@sha256:5fc52d52a7b9574015299724bd68f183702956aa4a2116ae75a63cb574b35af8"
 
-K8_VERSION="$K8_1_35"
+K8_1_31="kindest/node:v1.31.6@sha256:28b7cbb993dfe093c76641a0c95807637213c9109b761f1d422c2400e22b8e87"
+# shellcheck disable=SC2034
+K8_1_30="kindest/node:v1.30.10@sha256:4de75d0e82481ea846c0ed1de86328d821c1e6a6a91ac37bf804e5313670e507"
+# shellcheck disable=SC2034
+K8_1_29="kindest/node:v1.29.14@sha256:8703bd94ee24e51b778d5556ae310c6c0fa67d761fae6379c8e0bb480e6fea29"
+K8_VERSION="$K8_1_31"
 KUBECTL_VERSION=$(curl -s https://storage.googleapis.com/kubernetes-release/release/stable.txt)
-KIND_VERSION="0.31.0"
+KIND_VERSION="0.27.0"
 HELM_VERSION="3.17.1"
 
 echoerr() { echo "$@" 1>&2; }
